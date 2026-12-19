@@ -38,7 +38,7 @@ Create a **Lídmo API** credential:
 | API Key | Your key, format `lidmo_sk_...` (the key must carry a non-empty role) |
 | Base URL | `https://api-bsp.lidmo.app` (default; override for other environments) |
 
-The credential test calls `GET /v1/business-profile`. The key is sent as a
+The credential test calls `GET /v1/assets`. The key is sent as a
 bearer credential and is redacted from any error message the node produces.
 
 ## Resources and operations

@@ -495,9 +495,19 @@ function redact(s: string): string {
 	return s.replace(/lidmo_sk_\S*/gi, '[redacted]');
 }
 
+/**
+ * BSP wraps errors as {"error":{"code","message"},"request_id"?}. Read the
+ * nested envelope first, then fall back to a flat top-level {code,message}.
+ */
 function bodyField(body: unknown, key: 'code' | 'message'): string | undefined {
-	if (body && typeof body === 'object') {
-		const v = (body as Record<string, unknown>)[key];
+	if (!body || typeof body !== 'object') return undefined;
+	const top = body as Record<string, unknown>;
+	const nested = top.error;
+	const candidates: unknown[] = [
+		nested && typeof nested === 'object' ? (nested as Record<string, unknown>)[key] : undefined,
+		top[key],
+	];
+	for (const v of candidates) {
 		if (typeof v === 'string' && v.trim()) return redact(v);
 	}
 	return undefined;

@@ -38,8 +38,11 @@ export class LidmoApi implements ICredentialType {
 
 	test: ICredentialTestRequest = {
 		request: {
-			baseURL: '={{$credentials.baseUrl}}',
-			url: '/v1/business-profile',
+			// Strip trailing slashes so a baseUrl like "https://x/" never yields "//v1/assets".
+			baseURL: "={{$credentials.baseUrl.replace(/\\/+$/, '')}}",
+			// GET /v1/assets needs no query params and returns 200 for any valid key
+			// (business-profile 422s without ?asset=).
+			url: '/v1/assets',
 		},
 	};
 }
