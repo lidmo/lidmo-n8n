@@ -492,7 +492,7 @@ export interface MappedBspError {
 
 /** Defense in depth: never let anything shaped like a Lídmo key reach an error. */
 function redact(s: string): string {
-	return s.replace(/lidmo_sk_[A-Za-z0-9_-]*/gi, '[redacted]');
+	return s.replace(/lidmo_sk_\S*/gi, '[redacted]');
 }
 
 function bodyField(body: unknown, key: 'code' | 'message'): string | undefined {

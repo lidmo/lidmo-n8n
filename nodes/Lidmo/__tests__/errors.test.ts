@@ -46,7 +46,7 @@ test("default fallback uses body message/code, tolerates junk body", () => {
 });
 
 test("server-supplied text containing a key is redacted on every branch", () => {
-  for (const s of [400, 422, 500]) {
+  for (const s of [400, 401, 402, 403, 422, 500]) {
     const r = mapBspError(s, { code: `c_${KEY}`, message: `leak ${KEY}` });
     expect(JSON.stringify(r)).not.toMatch(/lidmo_sk_/);
   }
@@ -71,6 +71,24 @@ describe("bspErrorPostReceive", () => {
 
   test("2xx passes items through", async () => {
     await expect(run(200, {})).resolves.toEqual([{ json: {} }]);
+  });
+
+  it.each([401, 403, 400, 422, 500])(
+    "%s: real NodeApiError keeps mapped message/description, no key",
+    async (status) => {
+      const body = { code: `c_${KEY}`, message: `msg ${KEY}` };
+      const mapped = mapBspError(status, body);
+      const err = await run(status, body).catch((e) => e);
+      expect(err).toBeInstanceOf(NodeApiError);
+      expect(err.message).toBe(mapped.message);
+      expect(err.description).toBe(mapped.description);
+      expect(JSON.stringify([err.message, err.description])).not.toMatch(/lidmo_sk_/);
+    },
+  );
+
+  test("key with ./+ characters leaves no surviving tail", async () => {
+    const err = await run(500, { code: "c", message: "x lidmo_sk_ab.cd+ef/gh=" }).catch((e) => e);
+    expect(err.message).not.toMatch(/ab\.cd|ef\/gh/);
   });
 
   test("4xx throws NodeApiError with mapped message, no key", async () => {
