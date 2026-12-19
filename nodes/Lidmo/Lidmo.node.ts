@@ -1,4 +1,125 @@
-import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
+import {
+	NodeConnectionTypes,
+	type INodeProperties,
+	type INodePropertyOptions,
+	type INodeType,
+	type INodeTypeDescription,
+} from 'n8n-workflow';
+import { connectorEventPreSend, type ConnectorEventType } from './transport';
+
+const commerceOp = (
+	name: string,
+	value: string,
+	type: ConnectorEventType,
+	description: string,
+): INodePropertyOptions => ({
+	name,
+	value,
+	description,
+	action: name,
+	routing: {
+		request: { method: 'POST', url: '/v1/connector/events' },
+		send: { preSend: [connectorEventPreSend(type)] },
+	},
+});
+
+const showCommerce = { show: { resource: ['commerceEvent'] } };
+
+const commerceProperties: INodeProperties[] = [
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: showCommerce,
+		options: [
+			commerceOp('Order Created', 'orderCreated', 'order.created', 'An order was created'),
+			commerceOp('Order Paid', 'orderPaid', 'order.paid', 'An order was paid'),
+			commerceOp('Order Shipped', 'orderShipped', 'order.shipped', 'An order was shipped'),
+			commerceOp('Cart Abandoned', 'cartAbandoned', 'cart.abandoned', 'A cart was abandoned'),
+		],
+		default: 'orderCreated',
+	},
+	{
+		displayName: 'Source Event ID',
+		name: 'sourceEventId',
+		type: 'string',
+		default: '={{$json.id}}',
+		required: true,
+		displayOptions: showCommerce,
+		description: 'Unique ID of the event in your store; used by Lídmo for idempotency',
+	},
+	{
+		displayName: 'Occurred At',
+		name: 'occurredAt',
+		type: 'string',
+		default: '={{$now}}',
+		displayOptions: showCommerce,
+		description: 'When the event happened (ISO 8601)',
+	},
+	{
+		displayName: 'Buyer',
+		name: 'buyer',
+		type: 'collection',
+		placeholder: 'Add Buyer Field',
+		default: { phone: '' },
+		displayOptions: showCommerce,
+		options: [
+			{
+				displayName: 'Phone',
+				name: 'phone',
+				type: 'string',
+				default: '',
+				placeholder: '+5511999999999',
+				description: 'Buyer phone in E.164 format (required; the node errors when empty)',
+			},
+			{ displayName: 'Name', name: 'name', type: 'string', default: '' },
+			{ displayName: 'CPF/CNPJ', name: 'cpfCnpj', type: 'string', default: '' },
+			{ displayName: 'Email', name: 'email', type: 'string', default: '', placeholder: 'name@email.com' },
+		],
+	},
+	{
+		displayName: 'Order',
+		name: 'order',
+		type: 'collection',
+		placeholder: 'Add Order Field',
+		default: {},
+		displayOptions: showCommerce,
+		options: [
+			{ displayName: 'Checkout URL', name: 'checkoutUrl', type: 'string', default: '' },
+			{ displayName: 'Currency', name: 'currency', type: 'string', default: 'BRL' },
+			{ displayName: 'External Ref', name: 'externalRef', type: 'string', default: '' },
+			{
+				displayName: 'Items',
+				name: 'items',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true },
+				placeholder: 'Add Item',
+				default: {},
+				options: [
+					{
+						displayName: 'Item',
+						name: 'item',
+						values: [
+							{ displayName: 'SKU', name: 'sku', type: 'string', default: '' },
+							{ displayName: 'Name', name: 'name', type: 'string', default: '' },
+							{ displayName: 'Quantity', name: 'qty', type: 'number', default: 1 },
+							{
+								displayName: 'Unit Price (Cents)',
+								name: 'unitPriceCents',
+								type: 'number',
+								default: 0,
+							},
+						],
+					},
+				],
+			},
+			{ displayName: 'Status', name: 'status', type: 'string', default: '' },
+			{ displayName: 'Total (Cents)', name: 'totalCents', type: 'number', default: 0 },
+		],
+	},
+];
+
 
 export class Lidmo implements INodeType {
 	description: INodeTypeDescription = {
@@ -7,7 +128,7 @@ export class Lidmo implements INodeType {
 		icon: 'file:lidmo.svg',
 		group: ['transform'],
 		version: 1,
-		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
+		subtitle: '={{$parameter["resource"] + ($parameter["operation"] ? ": " + $parameter["operation"] : "")}}',
 		description: 'Interact with the Lídmo BSP API',
 		defaults: {
 			name: 'Lídmo',
@@ -27,6 +148,19 @@ export class Lidmo implements INodeType {
 				'Content-Type': 'application/json',
 			},
 		},
-		properties: [],
+		properties: [
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{ name: 'Commerce Event', value: 'commerceEvent' },
+					{ name: 'Message', value: 'message' },
+				],
+				default: 'commerceEvent',
+			},
+			...commerceProperties,
+		],
 	};
 }
