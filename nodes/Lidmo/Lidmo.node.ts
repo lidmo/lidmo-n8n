@@ -8,6 +8,7 @@ import {
 import {
 	connectorEventPreSend,
 	sendMediaPreSend,
+	sendTemplatePreSend,
 	sendTextPreSend,
 	type ConnectorEventType,
 } from './transport';
@@ -127,6 +128,7 @@ const commerceProperties: INodeProperties[] = [
 
 const showMessage = { show: { resource: ['message'] } };
 const showSendText = { show: { resource: ['message'], operation: ['sendText'] } };
+const showSendTemplate = { show: { resource: ['message'], operation: ['sendTemplate'] } };
 const showSendMedia = { show: { resource: ['message'], operation: ['sendMedia'] } };
 
 const messageProperties: INodeProperties[] = [
@@ -155,6 +157,16 @@ const messageProperties: INodeProperties[] = [
 				routing: {
 					request: { method: 'POST', url: '/v1/messages' },
 					send: { preSend: [sendMediaPreSend] },
+				},
+			},
+			{
+				name: 'Send Template',
+				value: 'sendTemplate',
+				description: 'Send an approved WhatsApp template message',
+				action: 'Send a template message',
+				routing: {
+					request: { method: 'POST', url: '/v1/messages' },
+					send: { preSend: [sendTemplatePreSend] },
 				},
 			},
 		],
@@ -251,6 +263,51 @@ const messageProperties: INodeProperties[] = [
 		default: '',
 		displayOptions: showSendMedia,
 		description: 'Optional filename (document)',
+	},
+	{
+		displayName: 'Template Name',
+		name: 'name',
+		type: 'string',
+		default: '',
+		required: true,
+		displayOptions: showSendTemplate,
+		description: 'Name of the approved template',
+	},
+	{
+		displayName: 'Language',
+		name: 'language',
+		type: 'string',
+		default: 'pt_BR',
+		required: true,
+		displayOptions: showSendTemplate,
+		description: 'Template language code, e.g. pt_BR',
+	},
+	{
+		displayName: 'Body Variables',
+		name: 'bodyVariables',
+		type: 'fixedCollection',
+		typeOptions: { multipleValues: true },
+		placeholder: 'Add Variable',
+		default: {},
+		displayOptions: showSendTemplate,
+		description: 'Values for the body placeholders, in order ({{1}}, {{2}}, ...)',
+		options: [
+			{
+				displayName: 'Variable',
+				name: 'variable',
+				values: [{ displayName: 'Value', name: 'value', type: 'string', default: '' }],
+			},
+		],
+	},
+	{
+		displayName: 'Components (JSON)',
+		name: 'componentsRaw',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		displayOptions: showSendTemplate,
+		description:
+			'Optional raw components array (header, buttons, ...). When set, it overrides Body Variables.',
 	},
 ];
 

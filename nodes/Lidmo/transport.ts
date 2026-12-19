@@ -223,6 +223,51 @@ export function buildMediaBody(params: {
 	});
 }
 
+export function parseRawJson(s: string, fieldLabel: string): unknown {
+	try {
+		return JSON.parse(s);
+	} catch (e) {
+		throw new Error(`${fieldLabel} is not valid JSON: ${(e as Error).message}`);
+	}
+}
+
+export interface TemplateContent extends IDataObject {
+	name: string;
+	language: string;
+	components?: IDataObject[];
+}
+
+export function buildTemplateContent(params: {
+	name: string;
+	language: string;
+	bodyVariables?: string[];
+	componentsRaw?: string;
+}): TemplateContent {
+	if (!params.name?.trim()) {
+		throw new Error('name is required for a template message');
+	}
+	const base = { name: params.name, language: params.language };
+	if (isSet(params.componentsRaw) && params.componentsRaw!.trim() !== '') {
+		const parsed = parseRawJson(params.componentsRaw!, 'Components (JSON)');
+		if (!Array.isArray(parsed)) {
+			throw new Error('Components (JSON) must be a JSON array');
+		}
+		return { ...base, components: parsed as IDataObject[] };
+	}
+	if (params.bodyVariables?.length) {
+		return {
+			...base,
+			components: [
+				{
+					type: 'body',
+					parameters: params.bodyVariables.map((v) => ({ type: 'text', text: v })),
+				},
+			],
+		};
+	}
+	return base;
+}
+
 function readEnvelopeOpts(ctx: IExecuteSingleFunctions): MessageEnvelopeOpts {
 	return {
 		to: String(ctx.getNodeParameter('to', '')),
@@ -263,6 +308,26 @@ export const sendMediaPreSend: PreSendAction = async function (
 				id,
 				caption: String(ctx.getNodeParameter('caption', '')),
 				filename: String(ctx.getNodeParameter('filename', '')),
+			}),
+			readEnvelopeOpts(ctx),
+		);
+	});
+};
+
+export const sendTemplatePreSend: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+) {
+	return assembleRequest.call(this, requestOptions, (ctx) => {
+		const vars = ctx.getNodeParameter('bodyVariables', {}) as IDataObject;
+		const list = ((vars.variable ?? []) as IDataObject[]).map((v) => String(v.value ?? ''));
+		return buildMessageEnvelope(
+			'template',
+			buildTemplateContent({
+				name: String(ctx.getNodeParameter('name', '')),
+				language: String(ctx.getNodeParameter('language', 'pt_BR')),
+				bodyVariables: list,
+				componentsRaw: String(ctx.getNodeParameter('componentsRaw', '')),
 			}),
 			readEnvelopeOpts(ctx),
 		);
