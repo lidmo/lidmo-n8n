@@ -17,6 +17,9 @@ cover the node logic; these items verify behavior that only exists at runtime.
 - [ ] **Nested fixedCollection**: in the real editor, Send Interactive > List > Sections > Rows can be added, saved, reopened and populated; the extracted body contains sections with their rows.
 - [ ] **Error delivery**: `ignoreHttpStatusErrors` + `postReceive` actually deliver `{statusCode, body}` so `mapBspError` runs and a `NodeApiError` surfaces (not a raw HTTP-layer error), with the API key redacted.
 - [ ] **Credential test**: saving the credential with a valid key passes; an invalid key fails.
+- [ ] **Credential test route**: the test calls `GET /v1/assets` (not `/v1/business-profile`, which requires `?asset` and 422s for a valid key). Confirm a valid key returns 200 and the credential saves.
+- [ ] **Credential test trailing-slash expression**: the test `baseURL` uses `={{$credentials.baseUrl.replace(/\/+$/, '')}}`. Confirm n8n evaluates the `.replace()` inside a declarative credential-test expression (a Base URL with a trailing slash still tests cleanly). If n8n does NOT evaluate it, strip the trailing slash in the Base URL field instead — production sends already normalize via `assembleRequest`.
+- [ ] **Nested error detail**: trigger a real 422 from `/v1/messages` and confirm the surfaced `NodeApiError` carries the BSP `{error:{code,message}}` detail (not the generic fallback), with the API key redacted.
 
 ## Per-operation smoke
 
