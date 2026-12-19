@@ -1,4 +1,4 @@
-import { buildConnectorEvent } from '../transport';
+import { buildConnectorEvent, connectorEventPreSend } from '../transport';
 
 const base = {
 	sourceEventId: 'o-123',
@@ -65,8 +65,6 @@ test.each(['order.paid', 'order.shipped', 'cart.abandoned'] as const)(
 	},
 );
 
-import { connectorEventPreSend } from '../transport';
-
 test('connectorEventPreSend sets normalized baseURL and body from node params', async () => {
 	const params: Record<string, unknown> = {
 		sourceEventId: 'o-1',
@@ -94,4 +92,16 @@ test('connectorEventPreSend sets normalized baseURL and body from node params', 
 		buyer: { phone: '+5511999999999', name: 'Ana' },
 		order: { items: [{ sku: 'A', name: 'N', qty: 1, unit_price_cents: 100 }] },
 	});
+});
+
+test.each(['', '   '])('buildConnectorEvent throws when source_event_id is %j', (id) => {
+	expect(() => buildConnectorEvent('order.paid', { ...base, sourceEventId: id })).toThrow(
+		/source_event_id/i,
+	);
+});
+
+test('buildConnectorEvent throws when buyer.phone is whitespace-only', () => {
+	expect(() => buildConnectorEvent('order.paid', { ...base, buyer: { phone: '  ' } })).toThrow(
+		/phone/i,
+	);
 });

@@ -54,7 +54,10 @@ export function buildConnectorEvent(
 	params: ConnectorEventParams,
 ): ConnectorEventBody {
 	const { buyer, order } = params;
-	if (!buyer?.phone) {
+	if (!params.sourceEventId?.trim()) {
+		throw new Error('source_event_id is required (set it to a unique ID from your store)');
+	}
+	if (!buyer?.phone?.trim()) {
 		throw new Error('buyer.phone is required (E.164, e.g. +5511999999999)');
 	}
 	const items = (order.items ?? []).map((i) =>
