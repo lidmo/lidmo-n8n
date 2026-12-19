@@ -12,7 +12,7 @@
 	"main": "index.js",
 	"scripts": {
 		"build": "tsc && gulp build:icons",
-		"lint": "eslint --no-error-on-unmatched-pattern nodes credentials package.json",
+		"lint": "eslint nodes credentials package.json",
 		"test": "jest"
 	},
 	"files": [
