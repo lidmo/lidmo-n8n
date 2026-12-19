@@ -17,7 +17,8 @@ jobs:
           node-version: '22'
           cache: npm
           registry-url: 'https://registry.npmjs.org'
-      - run: npm ci
+      # See ci.yml: skip the native isolated-vm build (transitive, never loaded).
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run build
       - run: npm test
