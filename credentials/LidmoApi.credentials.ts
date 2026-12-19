@@ -9,7 +9,7 @@ export class LidmoApi implements ICredentialType {
 	name = 'lidmoApi';
 
 	displayName = 'Lídmo API';
-	documentationUrl = 'https://api-bsp.lidmo.app/docs';
+	documentationUrl = 'https://github.com/lidmo/lidmo-n8n#readme';
 
 	properties: INodeProperties[] = [
 		{
