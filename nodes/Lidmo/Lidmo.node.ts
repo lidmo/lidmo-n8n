@@ -5,7 +5,12 @@ import {
 	type INodeType,
 	type INodeTypeDescription,
 } from 'n8n-workflow';
-import { connectorEventPreSend, type ConnectorEventType } from './transport';
+import {
+	connectorEventPreSend,
+	sendMediaPreSend,
+	sendTextPreSend,
+	type ConnectorEventType,
+} from './transport';
 
 const commerceOp = (
 	name: string,
@@ -120,6 +125,134 @@ const commerceProperties: INodeProperties[] = [
 	},
 ];
 
+const showMessage = { show: { resource: ['message'] } };
+const showSendText = { show: { resource: ['message'], operation: ['sendText'] } };
+const showSendMedia = { show: { resource: ['message'], operation: ['sendMedia'] } };
+
+const messageProperties: INodeProperties[] = [
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: showMessage,
+		options: [
+			{
+				name: 'Send Text',
+				value: 'sendText',
+				description: 'Send a free-form text message',
+				action: 'Send a text message',
+				routing: {
+					request: { method: 'POST', url: '/v1/messages' },
+					send: { preSend: [sendTextPreSend] },
+				},
+			},
+			{
+				name: 'Send Media',
+				value: 'sendMedia',
+				description: 'Send an image, video, document, audio or sticker',
+				action: 'Send a media message',
+				routing: {
+					request: { method: 'POST', url: '/v1/messages' },
+					send: { preSend: [sendMediaPreSend] },
+				},
+			},
+		],
+		default: 'sendText',
+	},
+	{
+		displayName: 'To',
+		name: 'to',
+		type: 'string',
+		default: '',
+		required: true,
+		placeholder: '+5511999999999',
+		displayOptions: showMessage,
+		description: 'Recipient phone in E.164 format',
+	},
+	{
+		displayName: 'From',
+		name: 'from',
+		type: 'string',
+		default: '',
+		displayOptions: showMessage,
+		description: 'Optional sender phone number; leave empty to use the tenant default',
+	},
+	{
+		displayName: 'Client Reference',
+		name: 'clientReference',
+		type: 'string',
+		default: '',
+		displayOptions: showMessage,
+		description:
+			'Optional idempotency key (max 255 characters); echoed back in message status events',
+	},
+	{
+		displayName: 'Body',
+		name: 'body',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		required: true,
+		displayOptions: showSendText,
+		description: 'Text of the message',
+	},
+	{
+		displayName: 'Preview URL',
+		name: 'previewUrl',
+		type: 'boolean',
+		default: false,
+		displayOptions: showSendText,
+		description: 'Whether WhatsApp should render a link preview for URLs in the body',
+	},
+	{
+		displayName: 'Kind',
+		name: 'kind',
+		type: 'options',
+		options: [
+			{ name: 'Audio', value: 'audio' },
+			{ name: 'Document', value: 'document' },
+			{ name: 'Image', value: 'image' },
+			{ name: 'Sticker', value: 'sticker' },
+			{ name: 'Video', value: 'video' },
+		],
+		default: 'image',
+		displayOptions: showSendMedia,
+		description: 'Type of media to send',
+	},
+	{
+		displayName: 'Link',
+		name: 'link',
+		type: 'string',
+		default: '',
+		displayOptions: showSendMedia,
+		description: 'Public URL of the media. Set exactly one of Link or ID (enforced at runtime).',
+	},
+	{
+		displayName: 'ID',
+		name: 'id',
+		type: 'string',
+		default: '',
+		displayOptions: showSendMedia,
+		description: 'ID of previously uploaded media. Set exactly one of Link or ID (enforced at runtime).',
+	},
+	{
+		displayName: 'Caption',
+		name: 'caption',
+		type: 'string',
+		default: '',
+		displayOptions: showSendMedia,
+		description: 'Optional caption (image, video and document)',
+	},
+	{
+		displayName: 'Filename',
+		name: 'filename',
+		type: 'string',
+		default: '',
+		displayOptions: showSendMedia,
+		description: 'Optional filename (document)',
+	},
+];
 
 export class Lidmo implements INodeType {
 	description: INodeTypeDescription = {
@@ -161,6 +294,7 @@ export class Lidmo implements INodeType {
 				default: 'commerceEvent',
 			},
 			...commerceProperties,
+			...messageProperties,
 		],
 	};
 }

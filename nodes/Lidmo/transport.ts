@@ -144,3 +144,127 @@ export function connectorEventPreSend(op: ConnectorEventType): PreSendAction {
 		);
 	};
 }
+
+// ---------------------------------------------------------------------------
+// Message resource
+// ---------------------------------------------------------------------------
+
+export type MediaKind = 'image' | 'video' | 'document' | 'audio' | 'sticker';
+
+export interface MessageBody extends IDataObject {
+	channel: 'whatsapp';
+	to: string;
+	type: string;
+	from?: string;
+	client_reference?: string;
+}
+
+export interface MessageEnvelopeOpts {
+	to: string;
+	from?: string;
+	clientReference?: string;
+}
+
+const CLIENT_REFERENCE_MAX = 255;
+
+export function capClientReference(s: string): string {
+	return s.slice(0, CLIENT_REFERENCE_MAX);
+}
+
+export function buildMessageEnvelope(
+	type: string,
+	sub: IDataObject,
+	opts: MessageEnvelopeOpts,
+): MessageBody {
+	if (!opts.to?.trim()) {
+		throw new Error('to is required (recipient phone, E.164, e.g. +5511999999999)');
+	}
+	return {
+		channel: 'whatsapp',
+		to: opts.to,
+		type,
+		[type]: sub,
+		...(isSet(opts.from) ? { from: opts.from } : {}),
+		...(isSet(opts.clientReference)
+			? { client_reference: capClientReference(String(opts.clientReference)) }
+			: {}),
+	};
+}
+
+export function buildTextBody(params: { body: string; previewUrl?: boolean }): IDataObject {
+	if (!params.body?.trim()) {
+		throw new Error('body is required for a text message');
+	}
+	return {
+		body: params.body,
+		...(params.previewUrl === true ? { preview_url: true } : {}),
+	};
+}
+
+export function validateMediaLinkXorId(link?: string, id?: string): void {
+	if (isSet(link) === isSet(id)) {
+		throw new Error('Set exactly one of link or id for a media message');
+	}
+}
+
+export function buildMediaBody(params: {
+	kind: MediaKind;
+	link?: string;
+	id?: string;
+	caption?: string;
+	filename?: string;
+}): IDataObject {
+	return compact({
+		kind: params.kind,
+		link: params.link,
+		id: params.id,
+		caption: params.caption,
+		filename: params.filename,
+	});
+}
+
+function readEnvelopeOpts(ctx: IExecuteSingleFunctions): MessageEnvelopeOpts {
+	return {
+		to: String(ctx.getNodeParameter('to', '')),
+		from: String(ctx.getNodeParameter('from', '')),
+		clientReference: String(ctx.getNodeParameter('clientReference', '')),
+	};
+}
+
+export const sendTextPreSend: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+) {
+	return assembleRequest.call(this, requestOptions, (ctx) =>
+		buildMessageEnvelope(
+			'text',
+			buildTextBody({
+				body: String(ctx.getNodeParameter('body', '')),
+				previewUrl: ctx.getNodeParameter('previewUrl', false) as boolean,
+			}),
+			readEnvelopeOpts(ctx),
+		),
+	);
+};
+
+export const sendMediaPreSend: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+) {
+	return assembleRequest.call(this, requestOptions, (ctx) => {
+		const link = String(ctx.getNodeParameter('link', ''));
+		const id = String(ctx.getNodeParameter('id', ''));
+		validateMediaLinkXorId(link, id);
+		return buildMessageEnvelope(
+			'media',
+			buildMediaBody({
+				kind: ctx.getNodeParameter('kind', 'image') as MediaKind,
+				link,
+				id,
+				caption: String(ctx.getNodeParameter('caption', '')),
+				filename: String(ctx.getNodeParameter('filename', '')),
+			}),
+			readEnvelopeOpts(ctx),
+		);
+	});
+};
