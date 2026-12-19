@@ -7,7 +7,9 @@ import {
 } from 'n8n-workflow';
 import {
 	connectorEventPreSend,
+	sendInteractivePreSend,
 	sendMediaPreSend,
+	sendRawPreSend,
 	sendTemplatePreSend,
 	sendTextPreSend,
 	type ConnectorEventType,
@@ -129,6 +131,17 @@ const commerceProperties: INodeProperties[] = [
 const showMessage = { show: { resource: ['message'] } };
 const showSendText = { show: { resource: ['message'], operation: ['sendText'] } };
 const showSendTemplate = { show: { resource: ['message'], operation: ['sendTemplate'] } };
+const showInteractive = { show: { resource: ['message'], operation: ['sendInteractive'] } };
+const showInteractiveButton = {
+	show: { resource: ['message'], operation: ['sendInteractive'], interactiveType: ['button'] },
+};
+const showInteractiveList = {
+	show: { resource: ['message'], operation: ['sendInteractive'], interactiveType: ['list'] },
+};
+const showInteractiveCta = {
+	show: { resource: ['message'], operation: ['sendInteractive'], interactiveType: ['cta_url'] },
+};
+const showSendRaw = { show: { resource: ['message'], operation: ['sendRaw'] } };
 const showSendMedia = { show: { resource: ['message'], operation: ['sendMedia'] } };
 
 const messageProperties: INodeProperties[] = [
@@ -167,6 +180,26 @@ const messageProperties: INodeProperties[] = [
 				routing: {
 					request: { method: 'POST', url: '/v1/messages' },
 					send: { preSend: [sendTemplatePreSend] },
+				},
+			},
+			{
+				name: 'Send Interactive',
+				value: 'sendInteractive',
+				description: 'Send reply buttons, a list or a call-to-action URL button',
+				action: 'Send an interactive message',
+				routing: {
+					request: { method: 'POST', url: '/v1/messages' },
+					send: { preSend: [sendInteractivePreSend] },
+				},
+			},
+			{
+				name: 'Send (Raw JSON)',
+				value: 'sendRaw',
+				description: 'Send any message type by supplying the message JSON',
+				action: 'Send a raw JSON message',
+				routing: {
+					request: { method: 'POST', url: '/v1/messages' },
+					send: { preSend: [sendRawPreSend] },
 				},
 			},
 		],
@@ -308,6 +341,137 @@ const messageProperties: INodeProperties[] = [
 		displayOptions: showSendTemplate,
 		description:
 			'Optional raw components array (header, buttons, ...). When set, it overrides Body Variables.',
+	},
+	{
+		displayName: 'Interactive Type',
+		name: 'interactiveType',
+		type: 'options',
+		options: [
+			{ name: 'Reply Buttons', value: 'button' },
+			{ name: 'List', value: 'list' },
+			{ name: 'CTA URL Button', value: 'cta_url' },
+		],
+		default: 'button',
+		displayOptions: showInteractive,
+		description: 'Flow, product and catalog messages are available via Send (Raw JSON)',
+	},
+	{
+		displayName: 'Body',
+		name: 'interactiveBody',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		default: '',
+		required: true,
+		displayOptions: showInteractive,
+		description: 'Main text of the message',
+	},
+	{
+		displayName: 'Header',
+		name: 'header',
+		type: 'string',
+		default: '',
+		displayOptions: showInteractive,
+		description: 'Optional header text',
+	},
+	{
+		displayName: 'Footer',
+		name: 'footer',
+		type: 'string',
+		default: '',
+		displayOptions: showInteractive,
+		description: 'Optional footer text',
+	},
+	{
+		displayName: 'Buttons',
+		name: 'buttons',
+		type: 'fixedCollection',
+		typeOptions: { multipleValues: true },
+		placeholder: 'Add Button',
+		default: {},
+		displayOptions: showInteractiveButton,
+		description: 'Reply buttons (WhatsApp allows up to 3)',
+		options: [
+			{
+				displayName: 'Button',
+				name: 'button',
+				values: [
+					{ displayName: 'ID', name: 'id', type: 'string', default: '', description: 'Returned when the user taps the button' },
+					{ displayName: 'Title', name: 'title', type: 'string', default: '', description: 'Button label' },
+				],
+			},
+		],
+	},
+	{
+		displayName: 'List Button Text',
+		name: 'buttonText',
+		type: 'string',
+		default: '',
+		displayOptions: showInteractiveList,
+		description: 'Label of the button that opens the list',
+	},
+	{
+		displayName: 'Sections',
+		name: 'sections',
+		type: 'fixedCollection',
+		typeOptions: { multipleValues: true },
+		placeholder: 'Add Section',
+		default: {},
+		displayOptions: showInteractiveList,
+		options: [
+			{
+				displayName: 'Section',
+				name: 'section',
+				values: [
+					{ displayName: 'Section Title', name: 'title', type: 'string', default: '' },
+					{
+						displayName: 'Rows',
+						name: 'rows',
+						type: 'fixedCollection',
+						typeOptions: { multipleValues: true },
+						placeholder: 'Add Row',
+						default: {},
+						options: [
+							{
+								displayName: 'Row',
+								name: 'row',
+								values: [
+									{ displayName: 'ID', name: 'id', type: 'string', default: '' },
+									{ displayName: 'Title', name: 'title', type: 'string', default: '' },
+									{ displayName: 'Description', name: 'description', type: 'string', default: '' },
+								],
+							},
+						],
+					},
+				],
+			},
+		],
+	},
+	{
+		displayName: 'Button Text',
+		name: 'ctaDisplayText',
+		type: 'string',
+		default: '',
+		displayOptions: showInteractiveCta,
+		description: 'Label of the call-to-action button',
+	},
+	{
+		displayName: 'URL',
+		name: 'ctaUrl',
+		type: 'string',
+		default: '',
+		displayOptions: showInteractiveCta,
+		description: 'URL the button opens',
+	},
+	{
+		displayName: 'Message (JSON)',
+		name: 'rawJson',
+		type: 'string',
+		typeOptions: { rows: 8 },
+		default: '',
+		required: true,
+		displayOptions: showSendRaw,
+		description:
+			'Message content as JSON, e.g. {"type":"reaction","reaction":{...}}. Channel, To, From and Client Reference are set from the fields above.',
 	},
 ];
 

@@ -268,7 +268,7 @@ export function buildTemplateContent(params: {
 	return base;
 }
 
-function readEnvelopeOpts(ctx: IExecuteSingleFunctions): MessageEnvelopeOpts {
+export function readEnvelopeOpts(ctx: IExecuteSingleFunctions): MessageEnvelopeOpts {
 	return {
 		to: String(ctx.getNodeParameter('to', '')),
 		from: String(ctx.getNodeParameter('from', '')),
@@ -332,4 +332,138 @@ export const sendTemplatePreSend: PreSendAction = async function (
 			readEnvelopeOpts(ctx),
 		);
 	});
+};
+
+// ---------------------------------------------------------------------------
+// Interactive + Raw JSON
+// ---------------------------------------------------------------------------
+
+export type InteractiveType = 'button' | 'list' | 'cta_url';
+
+export interface InteractiveParams {
+	interactiveType: InteractiveType;
+	body: string;
+	header?: string;
+	footer?: string;
+	buttons?: Array<{ id: string; title: string }>;
+	buttonText?: string;
+	sections?: Array<{
+		title?: string;
+		rows: Array<{ id: string; title: string; description?: string }>;
+	}>;
+	ctaDisplayText?: string;
+	ctaUrl?: string;
+}
+
+/** Maps to core.InteractiveContent (button | list | cta_url only). */
+export function buildInteractiveBody(params: InteractiveParams): IDataObject {
+	if (!params.body?.trim()) {
+		throw new Error('body is required for an interactive message');
+	}
+	const base = compact({
+		type: params.interactiveType,
+		header: params.header,
+		body: params.body,
+		footer: params.footer,
+	});
+	switch (params.interactiveType) {
+		case 'button':
+			return {
+				...base,
+				buttons: (params.buttons ?? []).map((b) => ({ id: b.id, title: b.title })),
+			};
+		case 'list':
+			return {
+				...base,
+				...compact({ button_text: params.buttonText }),
+				sections: (params.sections ?? []).map((sec) =>
+					compact({
+						title: sec.title,
+						rows: sec.rows.map((r) =>
+							compact({ id: r.id, title: r.title, description: r.description }),
+						),
+					}),
+				),
+			};
+		case 'cta_url':
+			return {
+				...base,
+				...compact({ cta_display_text: params.ctaDisplayText, cta_url: params.ctaUrl }),
+			};
+		default:
+			throw new Error(`Unsupported interactive type: ${String(params.interactiveType)}`);
+	}
+}
+
+/** Parses the user's raw message JSON and overlays the envelope fields. */
+export function buildRawMessageBody(params: {
+	to: string;
+	from?: string;
+	clientReference?: string;
+	json: string;
+}): MessageBody {
+	const parsed = parseRawJson(params.json, 'Message (JSON)');
+	if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+		throw new Error('Message (JSON) must be a JSON object');
+	}
+	if (!params.to?.trim()) {
+		throw new Error('to is required (recipient phone, E.164, e.g. +5511999999999)');
+	}
+	return {
+		...(parsed as IDataObject),
+		channel: 'whatsapp',
+		to: params.to,
+		...(isSet(params.from) ? { from: params.from } : {}),
+		...(isSet(params.clientReference)
+			? { client_reference: capClientReference(String(params.clientReference)) }
+			: {}),
+	} as MessageBody;
+}
+
+export const sendInteractivePreSend: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+) {
+	return assembleRequest.call(this, requestOptions, (ctx) => {
+		const buttons = (ctx.getNodeParameter('buttons', {}) as IDataObject).button as
+			| IDataObject[]
+			| undefined;
+		const sections = (ctx.getNodeParameter('sections', {}) as IDataObject).section as
+			| IDataObject[]
+			| undefined;
+		return buildMessageEnvelope(
+			'interactive',
+			buildInteractiveBody({
+				interactiveType: ctx.getNodeParameter('interactiveType', 'button') as InteractiveType,
+				body: String(ctx.getNodeParameter('interactiveBody', '')),
+				header: String(ctx.getNodeParameter('header', '')),
+				footer: String(ctx.getNodeParameter('footer', '')),
+				buttons: (buttons ?? []).map((b) => ({ id: String(b.id ?? ''), title: String(b.title ?? '') })),
+				buttonText: String(ctx.getNodeParameter('buttonText', '')),
+				sections: (sections ?? []).map((sec) => ({
+					title: String(sec.title ?? ''),
+					rows: (((sec.rows as IDataObject | undefined)?.row ?? []) as IDataObject[]).map((r) => ({
+						id: String(r.id ?? ''),
+						title: String(r.title ?? ''),
+						description: String(r.description ?? ''),
+					})),
+				})),
+				ctaDisplayText: String(ctx.getNodeParameter('ctaDisplayText', '')),
+				ctaUrl: String(ctx.getNodeParameter('ctaUrl', '')),
+			}),
+			readEnvelopeOpts(ctx),
+		);
+	});
+};
+
+export const sendRawPreSend: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+) {
+	return assembleRequest.call(this, requestOptions, (ctx) =>
+		buildRawMessageBody({
+			...readEnvelopeOpts(ctx),
+			json: String(ctx.getNodeParameter('rawJson', '')),
+		}),
+	);
 };
