@@ -409,8 +409,17 @@ export function buildRawMessageBody(params: {
 	if (!params.to?.trim()) {
 		throw new Error('to is required (recipient phone, E.164, e.g. +5511999999999)');
 	}
+	// Envelope fields are authoritative: the user's JSON can never supply them.
+	const {
+		channel: _channel,
+		to: _to,
+		from: _from,
+		client_reference: _clientReference,
+		...rest
+	} = parsed as IDataObject;
+	void [_channel, _to, _from, _clientReference];
 	return {
-		...(parsed as IDataObject),
+		...rest,
 		channel: 'whatsapp',
 		to: params.to,
 		...(isSet(params.from) ? { from: params.from } : {}),

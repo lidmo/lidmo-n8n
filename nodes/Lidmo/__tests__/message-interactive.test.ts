@@ -1,4 +1,5 @@
-import { buildInteractiveBody, buildRawMessageBody } from '../transport';
+import type { IExecuteSingleFunctions, IHttpRequestOptions } from 'n8n-workflow';
+import { buildInteractiveBody, buildRawMessageBody, sendInteractivePreSend } from '../transport';
 
 describe('message interactive', () => {
 	test('button maps body + reply buttons as {id,title}', () => {
@@ -96,5 +97,83 @@ describe('message interactive', () => {
 
 	test('buildRawMessageBody rejects non-object JSON', () => {
 		expect(() => buildRawMessageBody({ to: 'x', json: '[1]' })).toThrow(/Message \(JSON\)/);
+	});
+
+	test('buildRawMessageBody: JSON can never supply channel/to/from/client_reference', () => {
+		const json = JSON.stringify({
+			type: 'text',
+			channel: 'sms',
+			to: 'x',
+			from: 'y',
+			client_reference: 'z'.repeat(300),
+		});
+		const none = buildRawMessageBody({ to: '+55119', json });
+		expect(none).toEqual({ type: 'text', channel: 'whatsapp', to: '+55119' });
+
+		const withNode = buildRawMessageBody({ to: '+55119', from: '+2', clientReference: 'r'.repeat(300), json });
+		expect(withNode.channel).toBe('whatsapp');
+		expect(withNode.to).toBe('+55119');
+		expect(withNode.from).toBe('+2');
+		expect(withNode.client_reference).toBe('r'.repeat(255));
+	});
+
+	test('buildRawMessageBody throws on empty to', () => {
+		expect(() => buildRawMessageBody({ to: ' ', json: '{"type":"text"}' })).toThrow(/to is required/);
+	});
+
+	test('sendInteractivePreSend extracts nested sections -> rows (list)', async () => {
+		const params: Record<string, unknown> = {
+			to: '+5511999999999',
+			from: '',
+			clientReference: '',
+			interactiveType: 'list',
+			interactiveBody: 'Pick one',
+			header: '',
+			footer: '',
+			buttons: {},
+			buttonText: 'Open',
+			sections: {
+				section: [
+					{
+						title: 'Sizes',
+						rows: {
+							row: [
+								{ id: 's', title: 'Small', description: '10cm' },
+								{ id: 'm', title: 'Medium', description: '' },
+							],
+						},
+					},
+				],
+			},
+			ctaDisplayText: '',
+			ctaUrl: '',
+		};
+		const ctx = {
+			getCredentials: async () => ({ baseUrl: 'https://api.example.com/' }),
+			getNode: () => ({ name: 'Lidmo' }),
+			getNodeParameter: (name: string, fallback: unknown) => (name in params ? params[name] : fallback),
+		} as unknown as IExecuteSingleFunctions;
+
+		const out = await sendInteractivePreSend.call(ctx, {} as IHttpRequestOptions);
+		expect(out.baseURL).toBe('https://api.example.com');
+		expect(out.body).toEqual({
+			channel: 'whatsapp',
+			to: '+5511999999999',
+			type: 'interactive',
+			interactive: {
+				type: 'list',
+				body: 'Pick one',
+				button_text: 'Open',
+				sections: [
+					{
+						title: 'Sizes',
+						rows: [
+							{ id: 's', title: 'Small', description: '10cm' },
+							{ id: 'm', title: 'Medium' },
+						],
+					},
+				],
+			},
+		});
 	});
 });
