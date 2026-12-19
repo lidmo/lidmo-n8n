@@ -6,6 +6,7 @@ import {
 	type INodeTypeDescription,
 } from 'n8n-workflow';
 import {
+	bspErrorPostReceive,
 	connectorEventPreSend,
 	sendInteractivePreSend,
 	sendMediaPreSend,
@@ -26,7 +27,8 @@ const commerceOp = (
 	description,
 	action: name,
 	routing: {
-		request: { method: 'POST', url: '/v1/connector/events' },
+		request: { method: 'POST', url: '/v1/connector/events', ignoreHttpStatusErrors: true },
+		output: { postReceive: [bspErrorPostReceive] },
 		send: { preSend: [connectorEventPreSend(type)] },
 	},
 });
@@ -158,7 +160,8 @@ const messageProperties: INodeProperties[] = [
 				description: 'Send a free-form text message',
 				action: 'Send a text message',
 				routing: {
-					request: { method: 'POST', url: '/v1/messages' },
+					request: { method: 'POST', url: '/v1/messages', ignoreHttpStatusErrors: true },
+					output: { postReceive: [bspErrorPostReceive] },
 					send: { preSend: [sendTextPreSend] },
 				},
 			},
@@ -168,7 +171,8 @@ const messageProperties: INodeProperties[] = [
 				description: 'Send an image, video, document, audio or sticker',
 				action: 'Send a media message',
 				routing: {
-					request: { method: 'POST', url: '/v1/messages' },
+					request: { method: 'POST', url: '/v1/messages', ignoreHttpStatusErrors: true },
+					output: { postReceive: [bspErrorPostReceive] },
 					send: { preSend: [sendMediaPreSend] },
 				},
 			},
@@ -178,7 +182,8 @@ const messageProperties: INodeProperties[] = [
 				description: 'Send an approved WhatsApp template message',
 				action: 'Send a template message',
 				routing: {
-					request: { method: 'POST', url: '/v1/messages' },
+					request: { method: 'POST', url: '/v1/messages', ignoreHttpStatusErrors: true },
+					output: { postReceive: [bspErrorPostReceive] },
 					send: { preSend: [sendTemplatePreSend] },
 				},
 			},
@@ -188,7 +193,8 @@ const messageProperties: INodeProperties[] = [
 				description: 'Send reply buttons, a list or a call-to-action URL button',
 				action: 'Send an interactive message',
 				routing: {
-					request: { method: 'POST', url: '/v1/messages' },
+					request: { method: 'POST', url: '/v1/messages', ignoreHttpStatusErrors: true },
+					output: { postReceive: [bspErrorPostReceive] },
 					send: { preSend: [sendInteractivePreSend] },
 				},
 			},
@@ -198,7 +204,8 @@ const messageProperties: INodeProperties[] = [
 				description: 'Send any message type by supplying the message JSON',
 				action: 'Send a raw JSON message',
 				routing: {
-					request: { method: 'POST', url: '/v1/messages' },
+					request: { method: 'POST', url: '/v1/messages', ignoreHttpStatusErrors: true },
+					output: { postReceive: [bspErrorPostReceive] },
 					send: { preSend: [sendRawPreSend] },
 				},
 			},

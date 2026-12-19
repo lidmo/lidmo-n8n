@@ -1,8 +1,12 @@
 import {
+	NodeApiError,
 	NodeOperationError,
 	type IDataObject,
 	type IExecuteSingleFunctions,
 	type IHttpRequestOptions,
+	type IN8nHttpFullResponse,
+	type INodeExecutionData,
+	type JsonObject,
 	type PreSendAction,
 } from 'n8n-workflow';
 
@@ -476,3 +480,72 @@ export const sendRawPreSend: PreSendAction = async function (
 		}),
 	);
 };
+
+// ---------------------------------------------------------------------------
+// BSP HTTP error mapping (response errors; pre-send validation stays NodeOperationError)
+// ---------------------------------------------------------------------------
+
+export interface MappedBspError {
+	message: string;
+	description?: string;
+}
+
+/** Defense in depth: never let anything shaped like a Lídmo key reach an error. */
+function redact(s: string): string {
+	return s.replace(/lidmo_sk_[A-Za-z0-9_-]*/gi, '[redacted]');
+}
+
+function bodyField(body: unknown, key: 'code' | 'message'): string | undefined {
+	if (body && typeof body === 'object') {
+		const v = (body as Record<string, unknown>)[key];
+		if (typeof v === 'string' && v.trim()) return redact(v);
+	}
+	return undefined;
+}
+
+export function mapBspError(statusCode: number, body: unknown): MappedBspError {
+	const code = bodyField(body, 'code');
+	const msg = bodyField(body, 'message');
+	const description = code ? `Código: ${code}` : undefined;
+	switch (statusCode) {
+		case 402:
+			return {
+				message: 'Assinatura Lídmo suspensa — regularize o pagamento para voltar a enviar',
+				description,
+			};
+		case 401:
+		case 403:
+			return {
+				message: 'API key inválida ou não autorizado — confira a credencial Lídmo API',
+				description,
+			};
+		case 400:
+		case 422:
+			return { message: msg ?? `Requisição inválida (HTTP ${statusCode})`, description };
+		default:
+			return { message: msg ?? `Erro da API Lídmo (HTTP ${statusCode})`, description };
+	}
+}
+
+/**
+ * postReceive hook. Requires the request to set ignoreHttpStatusErrors: true so
+ * 4xx/5xx reach here instead of being thrown by the HTTP layer.
+ */
+export async function bspErrorPostReceive(
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+	response: IN8nHttpFullResponse,
+): Promise<INodeExecutionData[]> {
+	if (response.statusCode < 400) return items;
+	const mapped = mapBspError(response.statusCode, response.body);
+	// Only status + sanitized code go into the error payload — never request headers/options.
+	throw new NodeApiError(
+		this.getNode(),
+		{ statusCode: response.statusCode, code: bodyField(response.body, 'code') } as JsonObject,
+		{
+			message: mapped.message,
+			description: mapped.description,
+			httpCode: String(response.statusCode),
+		},
+	);
+}

@@ -1,0 +1,101 @@
+import { NodeApiError } from "n8n-workflow";
+import { bspErrorPostReceive, mapBspError } from "../transport";
+import { Lidmo } from "../Lidmo.node";
+
+const KEY = "lidmo_sk_supersecret123";
+
+test("402 → subscription suspended", () => {
+  expect(
+    mapBspError(402, { code: "billing_suspended", message: "x" }).message,
+  ).toMatch(/assinatura.*suspensa/i);
+});
+
+test.each([401, 403])("%s → invalid key, without echoing the key", (status) => {
+  const r = mapBspError(status, {
+    code: "unauthorized",
+    message: `bad key ${KEY}`,
+  });
+  expect(r.message).toMatch(/API key inválida|não autorizado/i);
+  expect(JSON.stringify(r)).not.toMatch(/lidmo_sk_/);
+});
+
+test("connector 400 generic → surfaces the server message as-is", () => {
+  expect(
+    mapBspError(400, {
+      code: "invalid_event",
+      message: "event failed validation",
+    }).message,
+  ).toMatch(/event failed validation|inválid/i);
+});
+
+test("422 → surfaces {code,message} detail", () => {
+  const r = mapBspError(422, {
+    code: "invalid_template",
+    message: "template not approved",
+  });
+  expect(r.message).toMatch(/template not approved/i);
+  expect(r.description).toMatch(/invalid_template/);
+});
+
+test("default fallback uses body message/code, tolerates junk body", () => {
+  expect(mapBspError(500, { code: "boom", message: "oops" }).message).toMatch(
+    /oops/,
+  );
+  expect(mapBspError(500, undefined).message).toMatch(/500/);
+  expect(mapBspError(500, "html").message).toMatch(/500/);
+});
+
+test("server-supplied text containing a key is redacted on every branch", () => {
+  for (const s of [400, 422, 500]) {
+    const r = mapBspError(s, { code: `c_${KEY}`, message: `leak ${KEY}` });
+    expect(JSON.stringify(r)).not.toMatch(/lidmo_sk_/);
+  }
+});
+
+describe("bspErrorPostReceive", () => {
+  const ctx = {
+    getNode: () => ({
+      name: "Lidmo",
+      type: "n8n-nodes-lidmo.lidmo",
+      typeVersion: 1,
+      position: [0, 0],
+      parameters: {},
+      id: "x",
+    }),
+  };
+  const run = (statusCode: number, body: unknown) =>
+    bspErrorPostReceive.call(ctx as never, [{ json: {} }], {
+      statusCode,
+      body,
+    } as never);
+
+  test("2xx passes items through", async () => {
+    await expect(run(200, {})).resolves.toEqual([{ json: {} }]);
+  });
+
+  test("4xx throws NodeApiError with mapped message, no key", async () => {
+    const err = await run(402, {
+      code: "billing_suspended",
+      message: KEY,
+    }).catch((e) => e);
+    expect(err).toBeInstanceOf(NodeApiError);
+    expect(err.message).toMatch(/assinatura.*suspensa/i);
+    expect(JSON.stringify([err.message, err.description])).not.toMatch(
+      /lidmo_sk_/,
+    );
+  });
+});
+
+test("every BSP operation ignores HTTP status errors and wires the postReceive handler", () => {
+  const props = new Lidmo().description.properties;
+  let n = 0;
+  for (const p of props) {
+    for (const o of (p.options ?? []) as Array<{ routing?: any }>) {
+      if (!o.routing?.request) continue;
+      n++;
+      expect(o.routing.request.ignoreHttpStatusErrors).toBe(true);
+      expect(o.routing.output.postReceive).toContain(bspErrorPostReceive);
+    }
+  }
+  expect(n).toBe(9);
+});
