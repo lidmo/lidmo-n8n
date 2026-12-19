@@ -1,11 +1,14 @@
 {
-	"name": "n8n-nodes-lidmo",
+	"name": "@lidmo/n8n-nodes-lidmo",
 	"version": "0.1.0",
 	"description": "n8n community node for the Lídmo BSP API (Commerce Event and Message).",
 	"keywords": [
 		"n8n-community-node-package"
 	],
 	"license": "MIT",
+	"publishConfig": {
+		"access": "public"
+	},
 	"author": {
 		"name": "Lídmo",
 		"url": "https://lidmo.app"
