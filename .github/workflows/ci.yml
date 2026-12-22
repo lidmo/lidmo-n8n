@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # n8n supports Node.js 20.19 through 24.x
+        node-version: ['20.19', '22', '24']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      # --ignore-scripts skips the native node-gyp build of isolated-vm, a
+      # transitive dep of n8n-workflow (via @n8n/expression-runtime) that ships
+      # prebuilds only for Node 24's ABI and fails to compile on Node 20/22.
+      # This node never loads it (we use n8n-workflow only for types and the
+      # NodeApiError/NodeOperationError classes), so skipping the build is safe.
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test

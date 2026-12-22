@@ -1,0 +1,29 @@
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          registry-url: 'https://registry.npmjs.org'
+      # See ci.yml: skip the native isolated-vm build (transitive, never loaded).
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Publish
+        run: npm publish --access public --provenance
+        env:
+          # Maintainer must add NPM_TOKEN as a repository secret (ops, not code).
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
