@@ -1,4 +1,4 @@
-# n8n-nodes-lidmo
+# @lidmo/n8n-nodes-lidmo
 
 n8n community node for the **Lídmo BSP API**. It lets n8n workflows send
 WhatsApp messages and report commerce events (orders, abandoned carts) through
@@ -20,13 +20,13 @@ with Lídmo and Meta. The node does not send telemetry anywhere else.
 ## Installation (self-hosted n8n)
 
 1. In n8n go to **Instance settings > Community nodes** and select **Install**.
-2. Enter the npm package name `n8n-nodes-lidmo` (optionally `@version`).
+2. Enter the npm package name `@lidmo/n8n-nodes-lidmo` (optionally `@version`).
 3. Accept the risk notice for unverified community nodes and select **Install**.
 
 Alternatively, install manually in your n8n nodes directory and restart n8n:
 
 ```sh
-npm i n8n-nodes-lidmo
+npm i @lidmo/n8n-nodes-lidmo
 ```
 
 ## Credentials
