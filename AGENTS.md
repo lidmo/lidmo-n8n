@@ -12,10 +12,11 @@
   publishing** obrigatório: cada release fica em stage e exige aprovação com
   2FA antes de ir ao ar.
 - `README.md` alinhado ao escopo `@lidmo/` (drift resolvido em `d6c5e3a`).
-- Release npm via `.github/workflows/publish.yml` em GitHub Release
-  (`npm publish --access public --provenance`, `NODE_AUTH_TOKEN` ← secret
-  `NPM_TOKEN`, `id-token: write`). Secret `NPM_TOKEN` expira **2027-01-04** →
-  **migrar para Trusted Publishing (OIDC)** antes disso. Checklist pré-piloto
+- Release npm via `.github/workflows/publish.yml` em GitHub Release, autenticado
+  por **Trusted Publishing (OIDC)** — sem `NPM_TOKEN`, provenance automática,
+  npm CLI ≥ 11.5.1 (trusted publisher configurado no npm em 2026-12-29). Falta
+  **validar no próximo release**; depois de um release OIDC verde, **revogar o
+  secret `NPM_TOKEN`** (expira sozinho em 2027-01-04). Checklist pré-piloto
   em `docs/PILOT-E2E.md`.
 
 ## Contrato com o `lidmo-bsp`
