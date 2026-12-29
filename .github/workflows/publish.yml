@@ -17,13 +17,17 @@ jobs:
           node-version: '22'
           cache: npm
           registry-url: 'https://registry.npmjs.org'
+      # Trusted Publishing (OIDC) exige npm >= 11.5.1; o Node 22 traz npm 10.x.
+      - run: npm install -g npm@latest
       # See ci.yml: skip the native isolated-vm build (transitive, never loaded).
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run build
       - run: npm test
       - name: Publish
+        # Auth via Trusted Publishing (OIDC): o trusted publisher deste pacote
+        # está configurado no npmjs.com para o repo lidmo/lidmo-n8n + publish.yml.
+        # Sem NPM_TOKEN; a provenance é gerada automaticamente pelo OIDC.
+        # O escopo @lidmo impõe staged publishing: este passo apenas ENFILEIRA a
+        # versão em stage; um maintainer precisa aprovar o stage com 2FA no npmjs.com.
         run: npm publish --access public --provenance
-        env:
-          # Maintainer must add NPM_TOKEN as a repository secret (ops, not code).
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
