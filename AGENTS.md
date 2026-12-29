@@ -3,14 +3,20 @@
 > Community node do **n8n self-hosted** (MIT, TypeScript). Pacote npm:
 > **`@lidmo/n8n-nodes-lidmo`** v0.1.0 (`publishConfig.access: public`).
 
-## Estado real (2026-12-22)
+## Estado real (2026-12-29)
 
-- Branch atual: **`feature/node-v1`** (em `origin`, ainda **não mergeada** na
-  `main`). Não é n8n-verified / n8n Cloud.
-- **Drift conhecido no `README.md`:** ainda referencia `n8n-nodes-lidmo` sem o
-  escopo `@lidmo/` definido em `package.json`.
-- Release npm via `.github/workflows/publish.yml` em GitHub Release (exige
-  secret `NPM_TOKEN`). Checklist pré-piloto em `docs/PILOT-E2E.md`.
+- **`main` (PR #1 mergeado em 2026-12-22, CI Node 20/22/24 verde).** Ainda
+  não é n8n-verified / n8n Cloud.
+- **`@lidmo/n8n-nodes-lidmo@0.1.0` publicado no npm** (2026-12-28, dist-tag
+  `latest`, com provenance/attestations). O escopo `@lidmo` tem **staged
+  publishing** obrigatório: cada release fica em stage e exige aprovação com
+  2FA antes de ir ao ar.
+- `README.md` alinhado ao escopo `@lidmo/` (drift resolvido em `d6c5e3a`).
+- Release npm via `.github/workflows/publish.yml` em GitHub Release
+  (`npm publish --access public --provenance`, `NODE_AUTH_TOKEN` ← secret
+  `NPM_TOKEN`, `id-token: write`). Secret `NPM_TOKEN` expira **2027-01-04** →
+  **migrar para Trusted Publishing (OIDC)** antes disso. Checklist pré-piloto
+  em `docs/PILOT-E2E.md`.
 
 ## Contrato com o `lidmo-bsp`
 
@@ -32,7 +38,7 @@ npm test                 # jest
 
 ## Manutenção
 
-- Ao mergear `feature/node-v1` ou publicar no npm, atualize
+- Ao publicar release/npm ou alterar contratos/operações, atualize
   `../lidmo-bsp/docs/delivery-plan.md` (§19) e
   `../lidmo-bsp/docs/integration-channels-map.md`.
 - `CLAUDE.md` contém apenas `@AGENTS.md`; edite sempre este arquivo.
